@@ -2,56 +2,264 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Smart Stick</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Smart Blind Stick</title>
 <style>
-  :root{--bg:#0f172a;--fg:#f1f5f9;--acc:#3b82f6;--red:#dc2626;--grn:#16a34a}
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;min-height:100dvh;display:flex;flex-direction:column}
-  #status{padding:14px;font-size:18px;min-height:50px;background:#1e293b}
-  #map{flex:1;width:100%;border:0;min-height:180px;background:#1e293b}
-  #coords{padding:8px 14px;font-size:14px;opacity:0.85}
-  .sensors{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px}
-  .card{background:#1e293b;border-radius:12px;padding:12px}
-  .label{font-size:13px;color:#94a3b8}
-  .value{font-size:20px;font-weight:700;margin-top:4px}
-  details{padding:10px 14px;font-size:15px}
-  input,select{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:0;font-size:16px;background:#0f172a;color:white}
-  #overlay{display:none;position:fixed;inset:0;background:var(--red);color:white;z-index:20;
-           flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
-  #overlay.active{display:flex}
-  #overlay h2{font-size:2rem;margin-bottom:16px}
-  a{color:#93c5fd}
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg: #0b1120;
+    --card: #1e293b;
+    --card-hover: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --primary: #3b82f6;
+    --success: #22c55e;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background: linear-gradient(135deg, #0b1120 0%, #1e1b4b 100%);
+    color: var(--text);
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Header */
+  header {
+    padding: 20px 16px 12px;
+    text-align: center;
+  }
+  header h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+  header p {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* Status Bar */
+  #status {
+    margin: 0 16px 16px;
+    padding: 14px 18px;
+    background: rgba(30, 41, 59, 0.8);
+    backdrop-filter: blur(10px);
+    border-radius: 16px;
+    font-size: 0.95rem;
+    font-weight: 500;
+    border: 1px solid rgba(148, 163, 184, 0.1);
+    min-height: 52px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  #status::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--primary);
+    flex-shrink: 0;
+  }
+
+  /* Map */
+  #map-container {
+    margin: 0 16px 16px;
+    border-radius: 20px;
+    overflow: hidden;
+    border: 1px solid rgba(148, 163, 184, 0.1);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+  }
+  #map {
+    width: 100%;
+    height: 200px;
+    border: 0;
+    display: block;
+    background: #1e293b;
+  }
+  #coords {
+    padding: 10px 14px;
+    background: var(--card);
+    font-size: 0.8rem;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  #coords a {
+    color: var(--primary);
+    text-decoration: none;
+    font-weight: 500;
+  }
+
+  /* Sensor Grid */
+  .sensors {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 0 16px 16px;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 18px;
+    padding: 16px;
+    border: 1px solid rgba(148, 163, 184, 0.08);
+    transition: transform 0.2s;
+  }
+  .card .label {
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-weight: 500;
+  }
+  .card .value {
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin-top: 6px;
+  }
+  .card.connected .value { color: var(--success); }
+  .card.danger .value { color: var(--danger); }
+  .card.warning .value { color: var(--warning); }
+
+  /* Setup */
+  details {
+    margin: 0 16px 20px;
+    background: var(--card);
+    border-radius: 16px;
+    padding: 14px 16px;
+    border: 1px solid rgba(148, 163, 184, 0.08);
+  }
+  summary {
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  details[open] summary { margin-bottom: 12px; }
+  label {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  input, select {
+    width: 100%;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.15);
+    background: #0f172a;
+    color: white;
+    font-size: 1rem;
+  }
+
+  /* Fall Overlay */
+  #overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(135deg, #7f1d1d, #991b1b);
+    z-index: 50;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 30px;
+  }
+  #overlay.active { display: flex; }
+  #overlay h2 {
+    font-size: 2.2rem;
+    margin-bottom: 16px;
+  }
+  #overlay p {
+    font-size: 1.15rem;
+    opacity: 0.95;
+    line-height: 1.5;
+  }
+  .pulse {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 24px;
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse {
+    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255,255,255,0.4); }
+    70% { transform: scale(1); box-shadow: 0 0 0 20px rgba(255,255,255,0); }
+    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255,255,255,0); }
+  }
 </style>
 </head>
 <body>
-  <div id="status">Say "STICK" to activate voice</div>
-  <iframe id="map" title="Map"></iframe>
-  <div id="coords"><a id="gmaps" target="_blank">Open in Google Maps</a> <span id="ctext"></span></div>
 
-  <div class="sensors">
-    <div class="card"><div class="label">Obstacle</div><div class="value" id="obs">-- cm</div></div>
-    <div class="card"><div class="label">Ground</div><div class="value" id="rain">Dry</div></div>
-    <div class="card"><div class="label">Fall</div><div class="value" id="fall">Normal</div></div>
-    <div class="card"><div class="label">BLE</div><div class="value" id="ble">Disconnected</div></div>
+<header>
+  <h1>Smart Blind Stick</h1>
+  <p>Voice Controlled • Live Location • Emergency SOS</p>
+</header>
+
+<div id="status">Say <strong>"STICK"</strong> to activate voice</div>
+
+<div id="map-container">
+  <iframe id="map" title="Live Map"></iframe>
+  <div id="coords">
+    <a id="gmaps" target="_blank" rel="noopener">Open in Google Maps</a>
+    <span id="ctext">Waiting for GPS...</span>
   </div>
+</div>
 
-  <details>
-    <summary>Setup (Relative 1 number)</summary>
-    <label>Emergency number (with country code)</label>
-    <input id="contact" inputmode="numeric" placeholder="919876543210">
-    <label>Send via</label>
-    <select id="mode">
-      <option value="wa">WhatsApp</option>
-      <option value="sms">SMS</option>
-    </select>
-  </details>
-
-  <div id="overlay">
-    <h2>FALL DETECTED</h2>
-    <p id="sosText" style="font-size:1.2rem;margin:16px 0"></p>
-    <p>Say <b>YES</b> to send SOS<br>Say <b>NO</b> to cancel</p>
+<div class="sensors">
+  <div class="card">
+    <div class="label">Obstacle</div>
+    <div class="value" id="obs">-- cm</div>
   </div>
+  <div class="card">
+    <div class="label">Ground</div>
+    <div class="value" id="rain">Dry</div>
+  </div>
+  <div class="card">
+    <div class="label">Fall Status</div>
+    <div class="value" id="fall">Normal</div>
+  </div>
+  <div class="card" id="bleCard">
+    <div class="label">Connection</div>
+    <div class="value" id="ble">Disconnected</div>
+  </div>
+</div>
+
+<details>
+  <summary>Emergency Contact Setup</summary>
+  <label>Relative 1 Number (with country code)</label>
+  <input id="contact" inputmode="numeric" placeholder="919876543210">
+  <label>Send via</label>
+  <select id="mode">
+    <option value="wa">WhatsApp</option>
+    <option value="sms">SMS</option>
+  </select>
+</details>
+
+<!-- Fall Overlay -->
+<div id="overlay">
+  <div class="pulse">⚠️</div>
+  <h2>FALL DETECTED</h2>
+  <p id="sosText">Should I send the SOS message?</p>
+  <p style="margin-top:18px;font-size:1rem;opacity:0.85">
+    Say <strong>YES</strong> to send<br>
+    Say <strong>NO</strong> to cancel
+  </p>
+</div>
 
 <script>
 const SERVICE = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
@@ -59,22 +267,21 @@ const TXC     = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
 const RXC     = 'beb5483f-36e1-4688-b7f5-ea07361b26a8';
 
 const $ = id => document.getElementById(id);
-let pos = null, rxChar = null, fallPending = false, fallTimer = null, repeatTimer = null;
-let listening = false, wakeMode = true;
+let pos = null, rxChar = null;
+let fallPending = false, fallTimer = null, repeatTimer = null;
+let listening = false;
 let lang = 'en-IN';
 
-/* ---------- Speech ---------- */
 function say(text, urgent = false) {
-  $('status').textContent = text;
+  $('status').innerHTML = text;
   if (!window.speechSynthesis) return;
   if (urgent) speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = lang;
-  u.rate = 0.95;
+  u.rate = 0.93;
   speechSynthesis.speak(u);
 }
 
-/* ---------- GPS (Phone) ---------- */
 function startGPS() {
   if (!navigator.geolocation) return;
   navigator.geolocation.watchPosition(p => {
@@ -85,7 +292,6 @@ function startGPS() {
   }, null, { enableHighAccuracy: true, maximumAge: 3000 });
 }
 
-/* ---------- Bluetooth ---------- */
 async function connectStick() {
   if (!navigator.bluetooth) {
     say('Please use Chrome on Android');
@@ -102,11 +308,10 @@ async function connectStick() {
     rxChar = await service.getCharacteristic(RXC);
     await tx.startNotifications();
     tx.addEventListener('characteristicvaluechanged', e => {
-      const msg = new TextDecoder().decode(e.target.value).trim();
-      handleStick(msg);
+      handleStick(new TextDecoder().decode(e.target.value).trim());
     });
     $('ble').textContent = 'Connected';
-    $('ble').style.color = '#4ade80';
+    $('bleCard').classList.add('connected');
     say('Smart Stick connected');
   } catch (err) {
     say('Could not connect to the stick');
@@ -116,34 +321,30 @@ async function connectStick() {
 
 function handleStick(msg) {
   if (msg.startsWith('OBS:')) {
-    const cm = msg.split(':')[1];
-    $('obs').textContent = cm + ' cm';
-  }
-  else if (msg === 'WET') {
-    $('rain').textContent = 'WET';
-  }
-  else if (msg === 'FALL') {
+    $('obs').textContent = msg.split(':')[1] + ' cm';
+  } else if (msg === 'WET') {
+    $('rain').textContent = 'Wet';
+    $('rain').parentElement.classList.add('warning');
+  } else if (msg === 'FALL') {
     startFallFlow();
-  }
-  else if (msg === 'CANCEL') {
+  } else if (msg === 'CANCEL') {
     stopFallFlow('SOS cancelled');
-  }
-  else if (msg === 'CONNECTED') {
+  } else if (msg === 'CONNECTED') {
     $('ble').textContent = 'Connected';
+    $('bleCard').classList.add('connected');
   }
 }
 
-/* ---------- Fall SOS Flow (Fully Voice) ---------- */
 function startFallFlow() {
   if (fallPending) return;
   fallPending = true;
   $('fall').textContent = 'FALL DETECTED';
+  $('fall').parentElement.classList.add('danger');
   $('overlay').classList.add('active');
 
-  // Wait 10 seconds then start asking
+  // After 10 seconds start asking
   fallTimer = setTimeout(() => {
     askForSOS();
-    // Repeat every 4 seconds
     repeatTimer = setInterval(askForSOS, 4000);
   }, 10000);
 }
@@ -159,79 +360,63 @@ function stopFallFlow(message) {
   clearInterval(repeatTimer);
   $('overlay').classList.remove('active');
   $('fall').textContent = 'Normal';
+  $('fall').parentElement.classList.remove('danger');
   if (message) say(message);
-  if (rxChar) {
-    rxChar.writeValue(new TextEncoder().encode('CANCEL'));
-  }
+  if (rxChar) rxChar.writeValue(new TextEncoder().encode('CANCEL'));
 }
 
 function sendSOS() {
   const number = ($('contact').value || localStorage.getItem('contact') || '').replace(/\D/g, '');
   if (!number) {
-    say('No emergency number saved. Please set Relative 1 number first.');
+    say('No emergency number saved. Please set Relative 1 first.');
     return;
   }
-
   const mapsLink = pos ? `https://maps.google.com/?q=${pos.lat},${pos.lon}` : 'Location not available';
   const message = `I am injured from the fall and my location is ${mapsLink} please come fast.`;
-
   const mode = $('mode').value || 'wa';
   const url = mode === 'sms'
     ? `sms:+${number}?body=${encodeURIComponent(message)}`
     : `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
-
   window.open(url, '_blank');
   say('Sending SOS message');
   stopFallFlow();
 }
 
-/* ---------- Continuous Voice with Wake Word "STICK" ---------- */
+/* Continuous Listening with wake word "STICK" */
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-let recognition = null;
 
 function startListening() {
-  if (!SpeechRecognition) {
-    say('Voice not supported on this browser');
-    return;
-  }
-  if (listening) return;
-
-  recognition = new SpeechRecognition();
+  if (!SpeechRecognition || listening) return;
+  const recognition = new SpeechRecognition();
   recognition.lang = lang;
   recognition.continuous = true;
   recognition.interimResults = false;
 
   recognition.onresult = (event) => {
-    const text = event.results[event.results.length - 1][0].transcript.toLowerCase().trim();
-    console.log('Heard:', text);
+    const text = event.results[event.results.length - 1][0].transcript.toLowerCase();
     handleVoice(text);
   };
-
   recognition.onend = () => {
     listening = false;
-    // Auto restart
-    setTimeout(startListening, 400);
+    setTimeout(startListening, 300);
   };
-
   recognition.onerror = () => {
     listening = false;
-    setTimeout(startListening, 800);
+    setTimeout(startListening, 700);
   };
 
   try {
     recognition.start();
     listening = true;
-  } catch (e) {}
+  } catch(e) {}
 }
 
 function handleVoice(text) {
-  // Wake word
   if (text.includes('stick')) {
     say('Yes, I am listening');
     return;
   }
 
-  // Only process commands after wake word or during fall
   if (fallPending) {
     if (text.includes('yes') || text.includes('send') || text.includes('okay')) {
       sendSOS();
@@ -241,40 +426,30 @@ function handleVoice(text) {
     return;
   }
 
-  // Normal commands
-  if (text.includes('where') || text.includes('location') || text.includes('address')) {
-    if (pos) {
-      say(`Your location is latitude ${pos.lat.toFixed(4)}, longitude ${pos.lon.toFixed(4)}`);
-    } else {
-      say('Location not available yet');
-    }
-  }
-  else if (text.includes('obstacle') || text.includes('distance')) {
+  if (text.includes('where') || text.includes('location')) {
+    if (pos) say(`Your location is latitude ${pos.lat.toFixed(4)}, longitude ${pos.lon.toFixed(4)}`);
+    else say('Location not available yet');
+  } else if (text.includes('obstacle') || text.includes('distance')) {
     say('Obstacle distance is ' + $('obs').textContent);
-  }
-  else if (text.includes('ground') || text.includes('water') || text.includes('wet')) {
+  } else if (text.includes('ground') || text.includes('water')) {
     say('Ground status is ' + $('rain').textContent);
-  }
-  else if (text.includes('send sos') || text.includes('emergency')) {
+  } else if (text.includes('send sos') || text.includes('emergency')) {
     sendSOS();
-  }
-  else if (text.includes('cancel')) {
+  } else if (text.includes('cancel')) {
     stopFallFlow('Cancelled');
   }
 }
 
-/* ---------- Init ---------- */
+// Init
 $('contact').value = localStorage.getItem('contact') || '';
 $('contact').onchange = e => localStorage.setItem('contact', e.target.value);
 $('mode').value = localStorage.getItem('mode') || 'wa';
 $('mode').onchange = e => localStorage.setItem('mode', e.target.value);
 
-// Start everything automatically
 startGPS();
 startListening();
-setTimeout(connectStick, 1000);   // try auto connect
+setTimeout(connectStick, 1200);
 
-// Keep screen awake
 if ('wakeLock' in navigator) {
   navigator.wakeLock.request('screen').catch(()=>{});
 }
