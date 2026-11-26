@@ -10,7 +10,6 @@
   :root {
     --bg: #0b1120;
     --card: #1e293b;
-    --card-hover: #334155;
     --text: #f1f5f9;
     --muted: #94a3b8;
     --primary: #3b82f6;
@@ -30,15 +29,13 @@
     flex-direction: column;
   }
 
-  /* Header */
   header {
-    padding: 20px 16px 12px;
+    padding: 20px 16px 10px;
     text-align: center;
   }
   header h1 {
     font-size: 1.5rem;
     font-weight: 700;
-    letter-spacing: -0.5px;
   }
   header p {
     font-size: 0.85rem;
@@ -46,11 +43,10 @@
     margin-top: 4px;
   }
 
-  /* Status Bar */
   #status {
-    margin: 0 16px 16px;
+    margin: 0 16px 14px;
     padding: 14px 18px;
-    background: rgba(30, 41, 59, 0.8);
+    background: rgba(30, 41, 59, 0.85);
     backdrop-filter: blur(10px);
     border-radius: 16px;
     font-size: 0.95rem;
@@ -70,9 +66,8 @@
     flex-shrink: 0;
   }
 
-  /* Map */
   #map-container {
-    margin: 0 16px 16px;
+    margin: 0 16px 14px;
     border-radius: 20px;
     overflow: hidden;
     border: 1px solid rgba(148, 163, 184, 0.1);
@@ -80,7 +75,7 @@
   }
   #map {
     width: 100%;
-    height: 200px;
+    height: 190px;
     border: 0;
     display: block;
     background: #1e293b;
@@ -100,29 +95,27 @@
     font-weight: 500;
   }
 
-  /* Sensor Grid */
   .sensors {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 12px;
-    padding: 0 16px 16px;
+    padding: 0 16px 14px;
   }
   .card {
     background: var(--card);
     border-radius: 18px;
     padding: 16px;
     border: 1px solid rgba(148, 163, 184, 0.08);
-    transition: transform 0.2s;
   }
   .card .label {
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     color: var(--muted);
     text-transform: uppercase;
     letter-spacing: 0.5px;
     font-weight: 500;
   }
   .card .value {
-    font-size: 1.4rem;
+    font-size: 1.35rem;
     font-weight: 700;
     margin-top: 6px;
   }
@@ -130,7 +123,31 @@
   .card.danger .value { color: var(--danger); }
   .card.warning .value { color: var(--warning); }
 
-  /* Setup */
+  /* Buttons */
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    padding: 0 16px 16px;
+  }
+  button {
+    flex: 1;
+    padding: 16px 10px;
+    border: none;
+    border-radius: 16px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: white;
+    cursor: pointer;
+    transition: transform 0.15s, opacity 0.15s;
+  }
+  button:active { transform: scale(0.97); }
+  #btnConnect {
+    background: linear-gradient(135deg, #3b82f6, #2563eb);
+  }
+  #btnSpeak {
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+  }
+
   details {
     margin: 0 16px 20px;
     background: var(--card);
@@ -176,29 +193,20 @@
     padding: 30px;
   }
   #overlay.active { display: flex; }
-  #overlay h2 {
-    font-size: 2.2rem;
-    margin-bottom: 16px;
-  }
-  #overlay p {
-    font-size: 1.15rem;
-    opacity: 0.95;
-    line-height: 1.5;
-  }
+  #overlay h2 { font-size: 2.1rem; margin-bottom: 12px; }
+  #overlay p { font-size: 1.15rem; line-height: 1.5; }
   .pulse {
-    width: 80px;
-    height: 80px;
+    width: 80px; height: 80px;
     border-radius: 50%;
     background: rgba(255,255,255,0.15);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 24px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2rem;
+    margin-bottom: 20px;
     animation: pulse 1.5s infinite;
   }
   @keyframes pulse {
     0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255,255,255,0.4); }
-    70% { transform: scale(1); box-shadow: 0 0 0 20px rgba(255,255,255,0); }
+    70% { transform: scale(1); box-shadow: 0 0 0 22px rgba(255,255,255,0); }
     100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255,255,255,0); }
   }
 </style>
@@ -239,6 +247,12 @@
   </div>
 </div>
 
+<!-- Touch buttons (for sighted helpers) -->
+<div class="btn-row">
+  <button id="btnConnect">Connect Stick</button>
+  <button id="btnSpeak">🎤 Speak</button>
+</div>
+
 <details>
   <summary>Emergency Contact Setup</summary>
   <label>Relative 1 Number (with country code)</label>
@@ -254,8 +268,8 @@
 <div id="overlay">
   <div class="pulse">⚠️</div>
   <h2>FALL DETECTED</h2>
-  <p id="sosText">Should I send the SOS message?</p>
-  <p style="margin-top:18px;font-size:1rem;opacity:0.85">
+  <p>Should I send the SOS message?</p>
+  <p style="margin-top:16px;font-size:1rem;opacity:0.9">
     Say <strong>YES</strong> to send<br>
     Say <strong>NO</strong> to cancel
   </p>
@@ -267,7 +281,7 @@ const TXC     = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
 const RXC     = 'beb5483f-36e1-4688-b7f5-ea07361b26a8';
 
 const $ = id => document.getElementById(id);
-let pos = null, rxChar = null;
+let pos = null, rxChar = null, device = null;
 let fallPending = false, fallTimer = null, repeatTimer = null;
 let listening = false;
 let lang = 'en-IN';
@@ -282,6 +296,7 @@ function say(text, urgent = false) {
   speechSynthesis.speak(u);
 }
 
+/* ---------------- GPS ---------------- */
 function startGPS() {
   if (!navigator.geolocation) return;
   navigator.geolocation.watchPosition(p => {
@@ -292,31 +307,55 @@ function startGPS() {
   }, null, { enableHighAccuracy: true, maximumAge: 3000 });
 }
 
-async function connectStick() {
+/* ---------------- Bluetooth ---------------- */
+async function connectStick(fromVoice = false) {
   if (!navigator.bluetooth) {
-    say('Please use Chrome on Android');
+    say('Bluetooth is not supported. Please use Chrome on Android.');
     return;
   }
+
+  if (fromVoice) {
+    say('Okay. Please select Smart Stick from the Bluetooth list that will appear now.');
+  }
+
   try {
-    const device = await navigator.bluetooth.requestDevice({
+    device = await navigator.bluetooth.requestDevice({
       filters: [{ namePrefix: 'SmartStick' }],
       optionalServices: [SERVICE]
     });
+
+    say('Connecting to Smart Stick, please wait...');
+
     const server = await device.gatt.connect();
     const service = await server.getPrimaryService(SERVICE);
     const tx = await service.getCharacteristic(TXC);
     rxChar = await service.getCharacteristic(RXC);
+
     await tx.startNotifications();
     tx.addEventListener('characteristicvaluechanged', e => {
       handleStick(new TextDecoder().decode(e.target.value).trim());
     });
+
+    device.addEventListener('gattserverdisconnected', onDisconnected);
+
     $('ble').textContent = 'Connected';
     $('bleCard').classList.add('connected');
-    say('Smart Stick connected');
+    say('Smart Stick connected successfully');
   } catch (err) {
-    say('Could not connect to the stick');
     console.error(err);
+    if (err.name === 'NotFoundError') {
+      say('No Smart Stick found. Make sure the stick is turned on and try again.');
+    } else {
+      say('Could not connect to the stick. Please try again.');
+    }
   }
+}
+
+function onDisconnected() {
+  $('ble').textContent = 'Disconnected';
+  $('bleCard').classList.remove('connected');
+  rxChar = null;
+  say('Smart Stick disconnected');
 }
 
 function handleStick(msg) {
@@ -335,6 +374,7 @@ function handleStick(msg) {
   }
 }
 
+/* ---------------- Fall SOS Flow ---------------- */
 function startFallFlow() {
   if (fallPending) return;
   fallPending = true;
@@ -342,7 +382,6 @@ function startFallFlow() {
   $('fall').parentElement.classList.add('danger');
   $('overlay').classList.add('active');
 
-  // After 10 seconds start asking
   fallTimer = setTimeout(() => {
     askForSOS();
     repeatTimer = setInterval(askForSOS, 4000);
@@ -362,13 +401,15 @@ function stopFallFlow(message) {
   $('fall').textContent = 'Normal';
   $('fall').parentElement.classList.remove('danger');
   if (message) say(message);
-  if (rxChar) rxChar.writeValue(new TextEncoder().encode('CANCEL'));
+  if (rxChar) {
+    try { rxChar.writeValue(new TextEncoder().encode('CANCEL')); } catch(e){}
+  }
 }
 
 function sendSOS() {
   const number = ($('contact').value || localStorage.getItem('contact') || '').replace(/\D/g, '');
   if (!number) {
-    say('No emergency number saved. Please set Relative 1 first.');
+    say('No emergency number saved. Please set Relative 1 number first.');
     return;
   }
   const mapsLink = pos ? `https://maps.google.com/?q=${pos.lat},${pos.lon}` : 'Location not available';
@@ -377,16 +418,18 @@ function sendSOS() {
   const url = mode === 'sms'
     ? `sms:+${number}?body=${encodeURIComponent(message)}`
     : `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
+
   window.open(url, '_blank');
   say('Sending SOS message');
   stopFallFlow();
 }
 
-/* Continuous Listening with wake word "STICK" */
+/* ---------------- Voice Recognition ---------------- */
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 function startListening() {
   if (!SpeechRecognition || listening) return;
+
   const recognition = new SpeechRecognition();
   recognition.lang = lang;
   recognition.continuous = true;
@@ -394,15 +437,18 @@ function startListening() {
 
   recognition.onresult = (event) => {
     const text = event.results[event.results.length - 1][0].transcript.toLowerCase();
+    console.log('Heard:', text);
     handleVoice(text);
   };
+
   recognition.onend = () => {
     listening = false;
     setTimeout(startListening, 300);
   };
+
   recognition.onerror = () => {
     listening = false;
-    setTimeout(startListening, 700);
+    setTimeout(startListening, 800);
   };
 
   try {
@@ -412,11 +458,18 @@ function startListening() {
 }
 
 function handleVoice(text) {
+  // Wake word
   if (text.includes('stick')) {
+    // Connection commands
+    if (text.includes('connect') || text.includes('pair') || text.includes('bluetooth')) {
+      connectStick(true);          // true = from voice
+      return;
+    }
     say('Yes, I am listening');
     return;
   }
 
+  // During fall
   if (fallPending) {
     if (text.includes('yes') || text.includes('send') || text.includes('okay')) {
       sendSOS();
@@ -426,21 +479,30 @@ function handleVoice(text) {
     return;
   }
 
-  if (text.includes('where') || text.includes('location')) {
+  // Normal commands
+  if (text.includes('where') || text.includes('location') || text.includes('address')) {
     if (pos) say(`Your location is latitude ${pos.lat.toFixed(4)}, longitude ${pos.lon.toFixed(4)}`);
     else say('Location not available yet');
-  } else if (text.includes('obstacle') || text.includes('distance')) {
+  }
+  else if (text.includes('obstacle') || text.includes('distance')) {
     say('Obstacle distance is ' + $('obs').textContent);
-  } else if (text.includes('ground') || text.includes('water')) {
+  }
+  else if (text.includes('ground') || text.includes('water') || text.includes('wet')) {
     say('Ground status is ' + $('rain').textContent);
-  } else if (text.includes('send sos') || text.includes('emergency')) {
+  }
+  else if (text.includes('send sos') || text.includes('emergency') || text.includes('help')) {
     sendSOS();
-  } else if (text.includes('cancel')) {
+  }
+  else if (text.includes('cancel')) {
     stopFallFlow('Cancelled');
   }
 }
 
-// Init
+/* ---------------- UI Buttons ---------------- */
+$('btnConnect').onclick = () => connectStick(false);
+$('btnSpeak').onclick = () => say('Listening. You can say: Stick connect my stick, or ask for location.');
+
+/* ---------------- Init ---------------- */
 $('contact').value = localStorage.getItem('contact') || '';
 $('contact').onchange = e => localStorage.setItem('contact', e.target.value);
 $('mode').value = localStorage.getItem('mode') || 'wa';
@@ -448,7 +510,12 @@ $('mode').onchange = e => localStorage.setItem('mode', e.target.value);
 
 startGPS();
 startListening();
-setTimeout(connectStick, 1200);
+
+// Try auto connect after short delay (optional)
+setTimeout(() => {
+  // Uncomment next line if you want auto-connect attempt
+  // connectStick(false);
+}, 1500);
 
 if ('wakeLock' in navigator) {
   navigator.wakeLock.request('screen').catch(()=>{});
