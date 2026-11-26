@@ -1,208 +1,283 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Smart Stick</title>
 <style>
-  :root{--bg:#10141a;--fg:#f2f5f8;--acc:#2f81f7;--red:#d32f2f;--grn:#2e7d32}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh}
-  #status{padding:10px 14px;font-size:18px;min-height:48px}
-  #map{flex:1;border:0;width:100%;min-height:120px;background:#222}
-  #coords{padding:4px 14px;font-size:14px;opacity:.8}
-  .row{display:flex;gap:8px;padding:8px}
-  button{flex:1;font-size:20px;padding:16px 8px;border:0;border-radius:12px;color:#fff;background:var(--acc)}
-  #speak{background:var(--grn);font-size:28px;padding:34px 8px}
-  #sos{background:var(--red)}
-  details{padding:6px 14px 12px;font-size:16px}
-  input,select{font-size:18px;padding:8px;width:100%;margin:4px 0;border-radius:8px;border:0}
-  #overlay{display:none;position:fixed;inset:0;background:var(--red);color:#fff;align-items:center;justify-content:center;text-align:center;font-size:36px;font-weight:700;z-index:9;padding:20px}
-  a{color:#8ab4f8}
+  :root{--bg:#0f172a;--fg:#f1f5f9;--acc:#3b82f6;--red:#dc2626;--grn:#16a34a}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;min-height:100dvh;display:flex;flex-direction:column}
+  #status{padding:14px;font-size:18px;min-height:50px;background:#1e293b}
+  #map{flex:1;width:100%;border:0;min-height:180px;background:#1e293b}
+  #coords{padding:8px 14px;font-size:14px;opacity:0.85}
+  .sensors{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px}
+  .card{background:#1e293b;border-radius:12px;padding:12px}
+  .label{font-size:13px;color:#94a3b8}
+  .value{font-size:20px;font-weight:700;margin-top:4px}
+  details{padding:10px 14px;font-size:15px}
+  input,select{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:0;font-size:16px;background:#0f172a;color:white}
+  #overlay{display:none;position:fixed;inset:0;background:var(--red);color:white;z-index:20;
+           flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
+  #overlay.active{display:flex}
+  #overlay h2{font-size:2rem;margin-bottom:16px}
+  a{color:#93c5fd}
 </style>
 </head>
 <body>
-<div id="status" aria-live="polite">Tap START</div>
-<iframe id="map" title="Live location map" loading="lazy"></iframe>
-<div id="coords"><a id="gmaps" target="_blank" rel="noopener">Open in Google Maps</a> <span id="ctext"></span></div>
-<div class="row">
-  <button id="start">START</button>
-  <button id="connect">CONNECT STICK</button>
-</div>
-<div class="row"><button id="speak" aria-label="Tap and speak a command">&#127908; SPEAK</button></div>
-<div class="row"><button id="sos">SEND SOS</button></div>
-<details>
-  <summary>Setup (sighted helper)</summary>
-  <label>Emergency contact number with country code, digits only (e.g. 919876543210)
-    <input id="contact" inputmode="numeric" placeholder="919876543210"></label>
-  <label>Send via
-    <select id="mode"><option value="wa">WhatsApp</option><option value="sms">SMS</option></select></label>
-  <p>Voice commands: <b>where am I</b>, <b>send SOS / emergency</b>, <b>share location</b>, <b>cancel</b>, <b>commands</b>, <b>Hindi</b>, <b>English</b>.</p>
-</details>
-<div id="overlay" role="button" aria-label="Tap to send S O S">TAP ANYWHERE<br>TO SEND SOS<br><small>(tap again to confirm if TalkBack is on)</small></div>
+  <div id="status">Say "STICK" to activate voice</div>
+  <iframe id="map" title="Map"></iframe>
+  <div id="coords"><a id="gmaps" target="_blank">Open in Google Maps</a> <span id="ctext"></span></div>
+
+  <div class="sensors">
+    <div class="card"><div class="label">Obstacle</div><div class="value" id="obs">-- cm</div></div>
+    <div class="card"><div class="label">Ground</div><div class="value" id="rain">Dry</div></div>
+    <div class="card"><div class="label">Fall</div><div class="value" id="fall">Normal</div></div>
+    <div class="card"><div class="label">BLE</div><div class="value" id="ble">Disconnected</div></div>
+  </div>
+
+  <details>
+    <summary>Setup (Relative 1 number)</summary>
+    <label>Emergency number (with country code)</label>
+    <input id="contact" inputmode="numeric" placeholder="919876543210">
+    <label>Send via</label>
+    <select id="mode">
+      <option value="wa">WhatsApp</option>
+      <option value="sms">SMS</option>
+    </select>
+  </details>
+
+  <div id="overlay">
+    <h2>FALL DETECTED</h2>
+    <p id="sosText" style="font-size:1.2rem;margin:16px 0"></p>
+    <p>Say <b>YES</b> to send SOS<br>Say <b>NO</b> to cancel</p>
+  </div>
 
 <script>
-const SERVICE='4fafc201-1fb5-459e-8fcc-c5c9c331914b';
-const TXC='beb5483e-36e1-4688-b7f5-ea07361b26a8';   // stick -> phone (notify)
-const RXC='beb5483f-36e1-4688-b7f5-ea07361b26a8';   // phone -> stick (write)
-const $=id=>document.getElementById(id);
-let pos=null,lastMapPos=null,rxChar=null,pending=null,cd=null,lang='en-IN',lastObs=0,wl=null,actx=null,sirenT=null,listening=false;
+const SERVICE = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
+const TXC     = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
+const RXC     = 'beb5483f-36e1-4688-b7f5-ea07361b26a8';
 
-/* ---------- helpers ---------- */
-function log(t){$('status').textContent=t;}
-function say(t,urgent){
-  log(t);
-  if(!('speechSynthesis' in window))return;
-  if(urgent)speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(t);u.lang=lang;speechSynthesis.speak(u);
-}
-function initAudio(){ if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}} if(actx&&actx.state==='suspended')actx.resume(); }
-function beep(f,ms){ if(!actx)return; const o=actx.createOscillator(),g=actx.createGain(); o.frequency.value=f; g.gain.value=.25; o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+ms/1000); }
-function startSiren(){ stopSiren(); let hi=false; sirenT=setInterval(()=>{hi=!hi;beep(hi?1200:800,300)},350); }
-function stopSiren(){ clearInterval(sirenT); sirenT=null; }
-function dist(a,b){const R=6371000,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r;
-  const x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x));}
-async function keepAwake(){ try{wl=await navigator.wakeLock.request('screen');}catch(e){} }
-document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible')keepAwake(); });
+const $ = id => document.getElementById(id);
+let pos = null, rxChar = null, fallPending = false, fallTimer = null, repeatTimer = null;
+let listening = false, wakeMode = true;
+let lang = 'en-IN';
 
-/* ---------- GPS + Google Maps ---------- */
-function startGPS(){
-  if(!navigator.geolocation){say('This phone has no location support');return;}
-  navigator.geolocation.watchPosition(p=>{
-    pos={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};
-    if(!lastMapPos||dist(lastMapPos,pos)>15){
-      $('map').src=`https://maps.google.com/maps?q=${pos.lat},${pos.lon}&z=18&output=embed`;
-      lastMapPos=pos;
-    }
-    $('gmaps').href=`https://maps.google.com/?q=${pos.lat},${pos.lon}`;
-    $('ctext').textContent=`${pos.lat.toFixed(5)}, ${pos.lon.toFixed(5)} (±${Math.round(pos.acc)} m)`;
-  },e=>say('Location error. Please allow location permission.'),
-  {enableHighAccuracy:true,maximumAge:2000,timeout:20000});
-}
-async function whereAmI(){
-  if(!pos){say('I do not have your location yet');return;}
-  say('Checking address');
-  try{
-    const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=${pos.lat}&lon=${pos.lon}`);
-    const j=await r.json();
-    const addr=(j.display_name||'').split(',').slice(0,3).join(',');
-    say(`You are near ${addr}. Accuracy ${Math.round(pos.acc)} metres.`);
-  }catch(e){ say(`Latitude ${pos.lat.toFixed(4)}, longitude ${pos.lon.toFixed(4)}. Accuracy ${Math.round(pos.acc)} metres.`); }
+/* ---------- Speech ---------- */
+function say(text, urgent = false) {
+  $('status').textContent = text;
+  if (!window.speechSynthesis) return;
+  if (urgent) speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang;
+  u.rate = 0.95;
+  speechSynthesis.speak(u);
 }
 
-/* ---------- Bluetooth to ESP32 ---------- */
-async function connectStick(){
-  if(!navigator.bluetooth){say('Bluetooth not supported. Use Chrome on Android.');return;}
-  try{
-    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'SmartStick'}],optionalServices:[SERVICE]});
-    d.addEventListener('gattserverdisconnected',()=>{say('Stick disconnected. Reconnecting.',true);setTimeout(()=>reconnect(d),2000);});
-    await openGatt(d);
-  }catch(e){ say('Could not connect to the stick'); console.log(e); }
+/* ---------- GPS (Phone) ---------- */
+function startGPS() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.watchPosition(p => {
+    pos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy };
+    $('map').src = `https://maps.google.com/maps?q=${pos.lat},${pos.lon}&z=17&output=embed`;
+    $('gmaps').href = `https://maps.google.com/?q=${pos.lat},${pos.lon}`;
+    $('ctext').textContent = `${pos.lat.toFixed(5)}, ${pos.lon.toFixed(5)} (±${Math.round(pos.acc)}m)`;
+  }, null, { enableHighAccuracy: true, maximumAge: 3000 });
 }
-async function openGatt(d){
-  const s=await d.gatt.connect();
-  const svc=await s.getPrimaryService(SERVICE);
-  const tx=await svc.getCharacteristic(TXC);
-  rxChar=await svc.getCharacteristic(RXC);
-  await tx.startNotifications();
-  tx.addEventListener('characteristicvaluechanged',e=>onStick(new TextDecoder().decode(e.target.value)));
-  say('Stick connected');
-}
-async function reconnect(d){ try{await openGatt(d);}catch(e){ setTimeout(()=>reconnect(d),3000);} }
-function send(c){ if(rxChar){ rxChar.writeValue(new TextEncoder().encode(c)).catch(()=>{}); } }
 
-function onStick(m){
-  m=m.trim();
-  if(m.startsWith('OBS:')){
-    const cm=parseInt(m.slice(4));const now=Date.now();
-    if(cm<100&&now-lastObs>2500&&!speechSynthesis.speaking){lastObs=now;say(`Obstacle ${cm} centimetres`);}
+/* ---------- Bluetooth ---------- */
+async function connectStick() {
+  if (!navigator.bluetooth) {
+    say('Please use Chrome on Android');
+    return;
   }
-  else if(m==='FALL') startFallCountdown();
-  else if(m==='SOS') armSend('sos');
-  else if(m==='CANCEL') cancelAll('Cancelled');
-  else if(m==='WET'&&!speechSynthesis.speaking) say('Wet ground ahead');
+  try {
+    const device = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'SmartStick' }],
+      optionalServices: [SERVICE]
+    });
+    const server = await device.gatt.connect();
+    const service = await server.getPrimaryService(SERVICE);
+    const tx = await service.getCharacteristic(TXC);
+    rxChar = await service.getCharacteristic(RXC);
+    await tx.startNotifications();
+    tx.addEventListener('characteristicvaluechanged', e => {
+      const msg = new TextDecoder().decode(e.target.value).trim();
+      handleStick(msg);
+    });
+    $('ble').textContent = 'Connected';
+    $('ble').style.color = '#4ade80';
+    say('Smart Stick connected');
+  } catch (err) {
+    say('Could not connect to the stick');
+    console.error(err);
+  }
 }
 
-/* ---------- SOS flow ---------- */
-function startFallCountdown(){
-  if(cd||pending)return;
-  let n=10;
-  navigator.vibrate&&navigator.vibrate([300,150,300]);
-  say('Fall detected. Say cancel, or press the cancel button, to stop S O S.',true);
-  listen();
-  cd=setInterval(()=>{ n--; if(n===5)say('5'); if(n<=0){clearInterval(cd);cd=null;armSend('sos');} },1000);
-}
-function armSend(type){
-  clearInterval(cd);cd=null;
-  pending=type;
-  $('overlay').style.display='flex';
-  startSiren();
-  navigator.vibrate&&navigator.vibrate([500,200,500,200,500]);
-  say(type==='sos'?'S O S ready. Tap the screen once to send to your contact.':'Tap the screen once to share your location.',true);
-}
-function cancelAll(msg){
-  clearInterval(cd);cd=null;pending=null;
-  $('overlay').style.display='none';stopSiren();send('C');
-  say(msg||'Cancelled',true);
-}
-function buildMsg(type){
-  const loc=pos?`https://maps.google.com/?q=${pos.lat},${pos.lon} (accuracy ${Math.round(pos.acc)} m)`:'(location not available)';
-  return (type==='sos'?'SOS! I need help. ':'My location: ')+loc;
-}
-$('overlay').onclick=()=>{
-  if(!pending)return;
-  const type=pending,msg=buildMsg(type),num=(localStorage.getItem('contact')||'').replace(/\D/g,'');
-  pending=null;$('overlay').style.display='none';stopSiren();
-  if(!num){say('No emergency contact saved. Ask a helper to set it up.');return;}
-  const url=($('mode').value==='sms')?`sms:+${num}?body=${encodeURIComponent(msg)}`:`https://wa.me/${num}?text=${encodeURIComponent(msg)}`;
-  window.open(url,'_blank');
-  send('A');
-};
-
-/* ---------- Voice commands ---------- */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const W={
-  cancel:['cancel','stop',"i am fine","i'm fine",'okay','रुको','कैंसल','ठीक है'],
-  sos:['sos','emergency','help me','send help','bachao','madad','मदद','बचाओ'],
-  where:['where','location','address','kahan','कहाँ','कहां'],
-  share:['share'],
-  cmds:['commands','what can i say','options'],
-  hi:['hindi','हिंदी'],en:['english','अंग्रेजी']
-};
-const has=(t,k)=>W[k].some(w=>t.includes(w));
-function listen(){
-  if(!SR){say('Voice commands need Chrome on Android');return;}
-  if(listening)return;
-  initAudio();
-  try{
-    const rec=new SR();rec.lang=lang;rec.interimResults=false;rec.maxAlternatives=3;
-    rec.onresult=e=>{handle([...e.results[0]].map(a=>a.transcript.toLowerCase()).join(' | '));};
-    rec.onerror=e=>{listening=false;if(e.error==='not-allowed')say('Microphone permission needed');};
-    rec.onend=()=>{listening=false;};
-    listening=true;rec.start();beep(880,120);
-  }catch(e){listening=false;}
-}
-function handle(t){
-  log('Heard: '+t);
-  if((pending||cd)&&has(t,'cancel')){cancelAll('S O S cancelled');return;}
-  if(has(t,'sos')) armSend('sos');
-  else if(has(t,'where')) whereAmI();
-  else if(has(t,'share')) armSend('share');
-  else if(has(t,'cmds')) say('You can say: where am I. Send S O S. Share location. Cancel. Hindi. English.');
-  else if(has(t,'hi')){lang='hi-IN';say('Hindi mode');}
-  else if(has(t,'en')){lang='en-IN';say('English mode');}
-  else say('Sorry, say commands to hear the list.');
+function handleStick(msg) {
+  if (msg.startsWith('OBS:')) {
+    const cm = msg.split(':')[1];
+    $('obs').textContent = cm + ' cm';
+  }
+  else if (msg === 'WET') {
+    $('rain').textContent = 'WET';
+  }
+  else if (msg === 'FALL') {
+    startFallFlow();
+  }
+  else if (msg === 'CANCEL') {
+    stopFallFlow('SOS cancelled');
+  }
+  else if (msg === 'CONNECTED') {
+    $('ble').textContent = 'Connected';
+  }
 }
 
-/* ---------- UI ---------- */
-$('start').onclick=()=>{ connectStick(); initAudio(); startGPS(); keepAwake(); say('Started. Waiting for stick and location.'); };
-$('connect').onclick=()=>connectStick();
-$('speak').onclick=()=>listen();
-$('sos').onclick=()=>{initAudio();armSend('sos');};
-$('contact').value=localStorage.getItem('contact')||'';
-$('contact').onchange=e=>localStorage.setItem('contact',e.target.value);
-$('mode').value=localStorage.getItem('mode')||'wa';
-$('mode').onchange=e=>localStorage.setItem('mode',e.target.value);
+/* ---------- Fall SOS Flow (Fully Voice) ---------- */
+function startFallFlow() {
+  if (fallPending) return;
+  fallPending = true;
+  $('fall').textContent = 'FALL DETECTED';
+  $('overlay').classList.add('active');
+
+  // Wait 10 seconds then start asking
+  fallTimer = setTimeout(() => {
+    askForSOS();
+    // Repeat every 4 seconds
+    repeatTimer = setInterval(askForSOS, 4000);
+  }, 10000);
+}
+
+function askForSOS() {
+  if (!fallPending) return;
+  say('Fall detected. Should I send the SOS message?', true);
+}
+
+function stopFallFlow(message) {
+  fallPending = false;
+  clearTimeout(fallTimer);
+  clearInterval(repeatTimer);
+  $('overlay').classList.remove('active');
+  $('fall').textContent = 'Normal';
+  if (message) say(message);
+  if (rxChar) {
+    rxChar.writeValue(new TextEncoder().encode('CANCEL'));
+  }
+}
+
+function sendSOS() {
+  const number = ($('contact').value || localStorage.getItem('contact') || '').replace(/\D/g, '');
+  if (!number) {
+    say('No emergency number saved. Please set Relative 1 number first.');
+    return;
+  }
+
+  const mapsLink = pos ? `https://maps.google.com/?q=${pos.lat},${pos.lon}` : 'Location not available';
+  const message = `I am injured from the fall and my location is ${mapsLink} please come fast.`;
+
+  const mode = $('mode').value || 'wa';
+  const url = mode === 'sms'
+    ? `sms:+${number}?body=${encodeURIComponent(message)}`
+    : `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
+
+  window.open(url, '_blank');
+  say('Sending SOS message');
+  stopFallFlow();
+}
+
+/* ---------- Continuous Voice with Wake Word "STICK" ---------- */
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null;
+
+function startListening() {
+  if (!SpeechRecognition) {
+    say('Voice not supported on this browser');
+    return;
+  }
+  if (listening) return;
+
+  recognition = new SpeechRecognition();
+  recognition.lang = lang;
+  recognition.continuous = true;
+  recognition.interimResults = false;
+
+  recognition.onresult = (event) => {
+    const text = event.results[event.results.length - 1][0].transcript.toLowerCase().trim();
+    console.log('Heard:', text);
+    handleVoice(text);
+  };
+
+  recognition.onend = () => {
+    listening = false;
+    // Auto restart
+    setTimeout(startListening, 400);
+  };
+
+  recognition.onerror = () => {
+    listening = false;
+    setTimeout(startListening, 800);
+  };
+
+  try {
+    recognition.start();
+    listening = true;
+  } catch (e) {}
+}
+
+function handleVoice(text) {
+  // Wake word
+  if (text.includes('stick')) {
+    say('Yes, I am listening');
+    return;
+  }
+
+  // Only process commands after wake word or during fall
+  if (fallPending) {
+    if (text.includes('yes') || text.includes('send') || text.includes('okay')) {
+      sendSOS();
+    } else if (text.includes('no') || text.includes('cancel') || text.includes('stop')) {
+      stopFallFlow('SOS cancelled');
+    }
+    return;
+  }
+
+  // Normal commands
+  if (text.includes('where') || text.includes('location') || text.includes('address')) {
+    if (pos) {
+      say(`Your location is latitude ${pos.lat.toFixed(4)}, longitude ${pos.lon.toFixed(4)}`);
+    } else {
+      say('Location not available yet');
+    }
+  }
+  else if (text.includes('obstacle') || text.includes('distance')) {
+    say('Obstacle distance is ' + $('obs').textContent);
+  }
+  else if (text.includes('ground') || text.includes('water') || text.includes('wet')) {
+    say('Ground status is ' + $('rain').textContent);
+  }
+  else if (text.includes('send sos') || text.includes('emergency')) {
+    sendSOS();
+  }
+  else if (text.includes('cancel')) {
+    stopFallFlow('Cancelled');
+  }
+}
+
+/* ---------- Init ---------- */
+$('contact').value = localStorage.getItem('contact') || '';
+$('contact').onchange = e => localStorage.setItem('contact', e.target.value);
+$('mode').value = localStorage.getItem('mode') || 'wa';
+$('mode').onchange = e => localStorage.setItem('mode', e.target.value);
+
+// Start everything automatically
+startGPS();
+startListening();
+setTimeout(connectStick, 1000);   // try auto connect
+
+// Keep screen awake
+if ('wakeLock' in navigator) {
+  navigator.wakeLock.request('screen').catch(()=>{});
+}
 </script>
 </body>
 </html>
